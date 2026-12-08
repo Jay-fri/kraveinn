@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
-import { MenuCard } from './MenuPage'
+import { MenuCard, type MenuItem } from './MenuPage'
 import loadedFries from '../assets/menu/savoury/loaded-fries.png'
 import burgerFries from '../assets/menu/savoury/burger-fries.png'
 import burgerSpecial from '../assets/menu/savoury/burger-special.png'
@@ -15,8 +15,8 @@ const results = [
   { name: 'Fries Meal', description: '3 chicken drumsticks served with fries, a side, and sauce.', rating: '4.0', time: '20–30 min', price: '₦6,000', image: friesMeal },
 ]
 
-export default function SearchPage({ onCart, onSearch, onMenu }: { onCart: () => void; onSearch: () => void; onMenu: () => void }) {
+export default function SearchPage({ onCart, onSearch, onMenu, onProduct }: { onCart: () => void; onSearch: () => void; onMenu: () => void; onProduct: (item: MenuItem) => void }) {
   const [query, setQuery] = useState('Fries')
   const noResults = query.trim().toLowerCase() === 'waffles'
-  return <main className="site-shell search-page"><Navbar onCart={onCart} onSearch={onSearch} cartCount={3} /><section className={`search-content ${noResults ? 'search-empty' : ''}`}><label className="search-input"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} aria-label="Search menu" /><button onClick={() => setQuery('')} aria-label="Clear search">×</button></label>{noResults ? <div className="no-results"><img src={noResultsArt} alt="Sad detective cheeseburger" /><h1>No Results Found</h1><p>We couldn’t find anything matching<br /><b>“Waffles”</b>. Try a different search or<br />browse our menu.</p><button onClick={onMenu}>Browse Our Menu <span>→</span></button></div> : <><div className="search-title"><div><h1>Search Results</h1><p>Showing results for <b>“Fries”</b></p></div><strong>4 results</strong></div><nav className="search-tabs"><button className="active">All</button><button>Savoury</button><button>Treats</button><button>Drinks</button></nav><div className="search-grid">{results.map(item => <MenuCard key={item.name} item={item} />)}</div></>}</section><Footer /></main>
+  return <main className="site-shell search-page"><Navbar onCart={onCart} onSearch={onSearch} cartCount={3} /><section className={`search-content ${noResults ? 'search-empty' : ''}`}><label className="search-input"><span>⌕</span><input value={query} onChange={event => setQuery(event.target.value)} aria-label="Search menu" /><button onClick={() => setQuery('')} aria-label="Clear search">×</button></label>{noResults ? <div className="no-results"><img src={noResultsArt} alt="Sad detective cheeseburger" /><h1>No Results Found</h1><p>We couldn’t find anything matching<br /><b>“Waffles”</b>. Try a different search or<br />browse our menu.</p><button onClick={onMenu}>Browse Our Menu <span>→</span></button></div> : <><div className="search-title"><div><h1>Search Results</h1><p>Showing results for <b>“Fries”</b></p></div><strong>4 results</strong></div><nav className="search-tabs"><button className="active">All</button><button>Savoury</button><button>Treats</button><button>Drinks</button></nav><div className="search-grid">{results.map(item => <MenuCard key={item.name} item={item} onSelect={() => onProduct(item)} />)}</div></>}</section><Footer /></main>
 }

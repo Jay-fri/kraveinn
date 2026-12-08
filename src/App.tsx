@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import type { User } from "@supabase/supabase-js";
 import { categories, products } from "./data";
 import logo from "./assets/kraveinn-logo.png";
 import footerLogo from "./assets/kraveinn-footer-logo.svg";
@@ -15,6 +16,10 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import SearchPage from "./pages/SearchPage";
 import CheckoutPage from "./pages/CheckoutPage";
+import ProductDetailsPage, { type ProductDetailsItem } from "./pages/ProductDetailsPage";
+import type { MenuItem } from "./pages/MenuPage";
+import AuthPage, { type AuthMode } from "./pages/AuthPage";
+import { supabase } from "./lib/supabase";
 
 const Icon = ({
   children,
@@ -135,10 +140,10 @@ function Button({
   );
 }
 
-function ProductCard({ product }: { product: (typeof products)[number] }) {
+function ProductCard({ product, onSelect }: { product: (typeof products)[number]; onSelect: (product: ProductDetailsItem) => void }) {
   return (
-    <article className="product-card">
-      <button className="heart" aria-label={`Save ${product.name}`}>
+    <article className="product-card" onClick={() => onSelect(product)}>
+      <button className="heart" onClick={(event) => event.stopPropagation()} aria-label={`Save ${product.name}`}>
         <Heart />
       </button>
       <img className="product-image" src={product.image} alt="" />
@@ -153,7 +158,7 @@ function ProductCard({ product }: { product: (typeof products)[number] }) {
         </div>
         <div className="product-bottom">
           <strong>{product.price}</strong>
-          <button className="plus" aria-label={`Add ${product.name}`}>
+          <button className="plus" onClick={(event) => event.stopPropagation()} aria-label={`Add ${product.name}`}>
             +
           </button>
         </div>
@@ -172,15 +177,78 @@ function SectionTitle({ children }: { children: ReactNode }) {
 }
 
 function App() {
-  const [page, setPage] = useState<'home' | 'menu' | 'cart' | 'search' | 'checkout'>('home');
-  const showCart = page === 'cart';
-  if (showCart) return <CartPage onBack={() => setPage('home')} onCheckout={() => setPage('checkout')} />;
-  if (page === 'checkout') return <CheckoutPage onBack={() => setPage('cart')} onCart={() => setPage('cart')} />;
-  if (page === 'menu') return <MenuPage onCart={() => setPage('cart')} onSearch={() => setPage('search')} />;
-  if (page === 'search') return <SearchPage onCart={() => setPage('cart')} onSearch={() => setPage('search')} onMenu={() => setPage('menu')} />;
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [selectedProduct, setSelectedProduct] = useState<ProductDetailsItem>(products[0]);
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(!supabase);
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state as { product?: ProductDetailsItem } | null;
+      if (state?.product) setSelectedProduct(state.product);
+      setPathname(window.location.pathname);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null);
+      setAuthReady(true);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setAuthReady(true);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname]);
+
+  const navigate = (path: string, state: { product?: ProductDetailsItem } = {}) => {
+    window.history.pushState(state, '', path);
+    if (state.product) setSelectedProduct(state.product);
+    setPathname(path);
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  };
+  const goBack = () => {
+    if (window.history.length > 1) window.history.back();
+    else navigate('/');
+  };
+  const openProduct = (product: ProductDetailsItem | MenuItem) => {
+    const slug = product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    navigate(`/product/${slug}`, { product });
+  };
+  const path = pathname.replace(/\/+$/, '') || '/';
+  useEffect(() => {
+    if (authReady && !user && path === '/checkout') {
+      sessionStorage.setItem('kraveinn-after-auth', '/checkout');
+      navigate('/auth/login');
+    }
+  }, [authReady, path, user]);
+  const authRoutes: Record<string, AuthMode> = {
+    '/auth/login': 'login',
+    '/auth/signup': 'signup',
+    '/auth/verify': 'verify',
+    '/auth/account-created': 'account-created',
+    '/auth/forgot-password': 'forgot-password',
+    '/auth/reset-code': 'reset-code',
+    '/auth/create-password': 'create-password',
+    '/auth/password-reset-success': 'password-reset-success',
+  };
+  if (authRoutes[path]) return <AuthPage mode={authRoutes[path]} onNavigate={navigate} />;
+  if (path === '/cart') return <CartPage onBack={goBack} onCheckout={() => navigate('/checkout')} />;
+  if (path === '/checkout') {
+    if (!authReady || !user) return null;
+    return <CheckoutPage user={user} onBack={goBack} onCart={() => navigate('/cart')} />;
+  }
+  if (path.startsWith('/product/')) return <ProductDetailsPage product={selectedProduct} onCart={() => navigate('/cart')} />;
+  if (path === '/menu') return <MenuPage onCart={() => navigate('/cart')} onSearch={() => navigate('/search')} onProduct={openProduct} />;
+  if (path === '/search') return <SearchPage onCart={() => navigate('/cart')} onSearch={() => navigate('/search')} onMenu={() => navigate('/menu')} onProduct={openProduct} />;
   return (
     <main className="site-shell">
-      <Navbar onCart={() => setPage('cart')} onSearch={() => setPage('search')} cartCount={3} />
+      <Navbar onCart={() => navigate('/cart')} onSearch={() => navigate('/search')} cartCount={3} />
 
       <section className="hero-banner">
         <img
@@ -196,7 +264,7 @@ function App() {
             <b>CRAVINGS.</b>
           </h1>
           <p>Freshly made, always delicious.</p>
-          <Button onClick={() => setPage('menu')}>Explore Menu</Button>
+          <Button onClick={() => navigate('/menu')}>Explore Menu</Button>
         </div>
         <div className="slider-dots">
           <i className="active" />
@@ -221,7 +289,7 @@ function App() {
         <SectionTitle>Popular Picks</SectionTitle>
         <div className="product-grid">
           {products.map((product) => (
-            <ProductCard key={product.name} product={product} />
+            <ProductCard key={product.name} product={product} onSelect={openProduct} />
           ))}
         </div>
       </section>
@@ -251,7 +319,7 @@ function App() {
         <SectionTitle>Special Treats</SectionTitle>
         <div className="product-grid">
           {products.map((product) => (
-            <ProductCard key={product.name} product={product} />
+            <ProductCard key={product.name} product={product} onSelect={openProduct} />
           ))}
         </div>
       </section>

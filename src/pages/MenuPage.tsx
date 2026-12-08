@@ -167,15 +167,15 @@ const Heart = () => (
   </Icon>
 );
 
-export function MenuCard({ item }: { item: MenuItem }) {
+export function MenuCard({ item, onSelect }: { item: MenuItem; onSelect?: () => void }) {
   const [isFavorite, setIsFavorite] = useState(false);
   return (
-    <article className="menu-card">
+    <article className={`menu-card${onSelect ? ' menu-card-selectable' : ''}`} onClick={onSelect}>
       <div className="menu-card-image">
         {item.image && <img src={item.image} alt="" />}
         <button
           className={isFavorite ? "is-favorite" : ""}
-          onClick={() => setIsFavorite((value) => !value)}
+          onClick={(event) => { event.stopPropagation(); setIsFavorite((value) => !value) }}
           aria-label={`${isFavorite ? "Remove" : "Add"} ${item.name} ${isFavorite ? "from" : "to"} favorites`}
           aria-pressed={isFavorite}>
           <Heart />
@@ -191,7 +191,7 @@ export function MenuCard({ item }: { item: MenuItem }) {
         {item.price ? (
           <div className="menu-card-bottom">
             <strong>{item.price}</strong>
-            <button aria-label={`Add ${item.name}`}>+</button>
+            <button onClick={(event) => { event.stopPropagation(); onSelect?.() }} aria-label={`Add ${item.name}`}>+</button>
           </div>
         ) : (
           <b className="coming-soon">Coming soon</b>
@@ -241,7 +241,7 @@ function MenuFooter() {
   );
 }
 
-export default function MenuPage({ onCart, onSearch }: { onCart: () => void; onSearch: () => void }) {
+export default function MenuPage({ onCart, onSearch, onProduct }: { onCart: () => void; onSearch: () => void; onProduct: (item: MenuItem) => void }) {
   return (
     <main className="site-shell menu-page">
       <Navbar onCart={onCart} onSearch={onSearch} cartCount={3} />
@@ -265,7 +265,7 @@ export default function MenuPage({ onCart, onSearch }: { onCart: () => void; onS
             <h2>{group.title}</h2>
             <div className="menu-grid">
               {group.items.map((item) => (
-                <MenuCard key={item.name} item={item} />
+                <MenuCard key={item.name} item={item} onSelect={() => onProduct(item)} />
               ))}
             </div>
           </section>
